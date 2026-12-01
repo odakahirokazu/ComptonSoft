@@ -18,6 +18,7 @@
 #include "NanoGRAMSLoadConfig.hh"
 #include "ReadEventTreeAsDetectorHits.hh"
 #include "ReadEventTreeAsRawHits.hh"
+#include "ReadHitTreeAsDetectorHits.hh"
 #include "MakeDetectorHitsWithTimingProcess.hh"
 #include "RecalculateSimulationNoise.hh"
 #include "AnalyzeHits.hh"
@@ -147,6 +148,13 @@ class ReadEventTreeAsRawHits : public anlnext::BasicModule
 public:
   ReadEventTreeAsRawHits();
   ~ReadEventTreeAsRawHits();
+};
+
+class ReadHitTreeAsDetectorHits : public anlnext::BasicModule
+{
+public:
+  ReadHitTreeAsDetectorHits();
+  ~ReadHitTreeAsDetectorHits();
 };
 
 class MakeDetectorHitsWithTimingProcess : public anlnext::BasicModule

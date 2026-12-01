@@ -29,7 +29,14 @@ public:
   bool IsConfigSet() const { return !config_file_.empty(); }
 
   void setupCalibration();
+  /**
+   * @brief Give the calibration to the NanoGRAMS detector units.
+   * @param adc2c cubic gain functions (PHA -> charge) of each FEC and channel.
+   * @param adc2cTable gain tables (PHA -> charge) of each FEC; if given, used for all the channels instead of the cubic.
+   * @param temperatureCorrection gain drift correction.
+   */
   void setupDetectorParameters(const std::array<GainMatrix, NUM_VATA>& adc2c,
+                               const std::array<std::optional<GainTable>, NUM_VATA>& adc2cTable,
                                const std::shared_ptr<const NanoGRAMSTemperatureCorrection>& temperatureCorrection);
 
 private:

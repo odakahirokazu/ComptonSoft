@@ -195,8 +195,26 @@ double SimDetectorUnitNanoGRAMS::driftTimeFromDepth(double z) const
   return (getSizeZ() * 0.5 - z) / DriftVelocity();
 }
 
+double SimDetectorUnitNanoGRAMS::eventStartTimeFromTriggeredHits(const DetectorHitVector& hits) const
+{
+  bool fromTimingProcess = false;
+  double startTime = std::numeric_limits<double>::infinity();
+  for (const DetectorHit_sptr& hit : hits) {
+    if (hit->Triggered() && hit->TriggeredTime() != hit->RealTime()) {
+      fromTimingProcess = true;
+    }
+    if (hit->EnergyDeposit() > 0.0) {
+      startTime = std::min(startTime, hit->RealTime());
+    }
+  }
+  return (fromTimingProcess && std::isfinite(startTime)) ? startTime : std::numeric_limits<double>::quiet_NaN();
+}
+
 void SimDetectorUnitNanoGRAMS::reconstruct(const DetectorHitVector& hitSignals, DetectorHitVector& hitsReconstructed)
 {
+  if (!std::isfinite(eventStartTime_)) {
+    eventStartTime_ = eventStartTimeFromTriggeredHits(hitSignals);
+  }
   const bool useTriggerTime = std::isfinite(eventStartTime_);
   std::array<double, NumFECs> maxZ;
   maxZ.fill(-std::numeric_limits<double>::infinity());

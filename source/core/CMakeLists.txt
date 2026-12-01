@@ -19,6 +19,7 @@ set(ComptonSoftCore_Framework_Classes
   framework/src/GainFunctionLinear.cc
   framework/src/GainFunctionCubic.cc
   framework/src/GainFunctionSpline.cc
+  framework/src/GainFunctionTable.cc
   framework/src/GainFunctionTF1.cc
   framework/src/MultiChannelData.cc
   framework/src/NanoGRAMSMultiChannelData.cc

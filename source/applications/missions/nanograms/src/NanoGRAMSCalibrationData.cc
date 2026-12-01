@@ -455,4 +455,59 @@ double evaluateGainCubic(double x, const GainParamArray& params)
   return params[0] * x * x * x + params[1] * x * x + params[2] * x + params[3];
 }
 
+std::optional<GainTable> loadGainTable(const fs::path& gain_info_path, const std::string& dataset_path)
+{
+  const hid_t file = H5Fopen(gain_info_path.string().c_str(), H5F_ACC_RDONLY, H5P_DEFAULT);
+  if (file < 0) {
+    throw std::runtime_error("Failed to open HDF5 file: " + gain_info_path.string());
+  }
+
+  if (H5Lexists(file, dataset_path.c_str(), H5P_DEFAULT) <= 0) {
+    H5Fclose(file);
+    return std::nullopt;
+  }
+
+  const hid_t dataset = H5Dopen2(file, dataset_path.c_str(), H5P_DEFAULT);
+  if (dataset < 0) {
+    H5Fclose(file);
+    throw std::runtime_error("Failed to open HDF5 dataset: " + dataset_path);
+  }
+
+  const hid_t space = H5Dget_space(dataset);
+  if (space < 0) {
+    H5Dclose(dataset);
+    H5Fclose(file);
+    throw std::runtime_error("Failed to query HDF5 dataspace: " + dataset_path);
+  }
+
+  const int ndims = H5Sget_simple_extent_ndims(space);
+  std::vector<hsize_t> dims(static_cast<std::size_t>(std::max(ndims, 0)), 0);
+  if (ndims > 0) {
+    H5Sget_simple_extent_dims(space, dims.data(), nullptr);
+  }
+  if (ndims != 2 || dims[0] != 2 || dims[1] < 2) {
+    H5Sclose(space);
+    H5Dclose(dataset);
+    H5Fclose(file);
+    throw std::runtime_error("HDF5 gain table must have the shape (2, N >= 2): " + dataset_path);
+  }
+
+  const std::size_t numPoints = static_cast<std::size_t>(dims[1]);
+  std::vector<double> values(2 * numPoints, 0.0);
+  const herr_t status = H5Dread(dataset, H5T_NATIVE_DOUBLE, H5S_ALL, H5S_ALL, H5P_DEFAULT, values.data());
+
+  H5Sclose(space);
+  H5Dclose(dataset);
+  H5Fclose(file);
+
+  if (status < 0) {
+    throw std::runtime_error("Failed to read HDF5 dataset: " + dataset_path);
+  }
+
+  GainTable table;
+  table.x.assign(values.begin(), values.begin() + numPoints);
+  table.y.assign(values.begin() + numPoints, values.end());
+  return table;
+}
+
 } /* namespace comptonsoft */

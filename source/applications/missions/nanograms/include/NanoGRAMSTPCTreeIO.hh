@@ -55,10 +55,15 @@ public:
   std::array<int32_t, NUM_CH_DPP_MAX> wave_num{};
   uint16_t error_flags = 0;
 
+  /** @brief True if the tree uses the old (run12) layout: wave_num[8]/s and waveform[8][8000]/S. */
+  bool legacyWaveformLayout() const { return legacy_waveform_layout_; }
+
 private:
   void bindBranches(TTree* tpc_tree);
 
   TTree* tpc_tree_ = nullptr;
+  bool legacy_waveform_layout_ = false;
+  std::array<uint16_t, NUM_CH_DPP_MAX> legacy_wave_num_{};
 };
 
 } /* namespace grams */

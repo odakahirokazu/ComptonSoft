@@ -128,7 +128,7 @@ double NanoGRAMSMultiChannelData::PHA2EPI(std::size_t i, double pha) const
   if (!gainFunction) {
     throw CSException("Gain function is not set");
   }
-  const double charge = gainFunction->eval(pha) - gainFunction->eval(0.0);
+  const double charge = gainFunction->eval(pha);
 
   const double num_electrons = charge * unit::coulomb / unit::eplus;
   return num_electrons * Wion_;

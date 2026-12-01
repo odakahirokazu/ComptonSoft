@@ -1,5 +1,6 @@
 #include "NanoGRAMSLoadConfig.hh"
 #include "GainFunctionCubic.hh"
+#include "GainFunctionTable.hh"
 #include "LightData.hh"
 #include "NanoGRAMSConstants.hh"
 #include "NanoGRAMSMultiChannelData.hh"
@@ -51,8 +52,18 @@ void NanoGRAMSLoadConfig::setupCalibration()
   // ADC2C: gain functions of the MCDs; ccal2ADC: test-pulse response at the gain measurement
   std::array<GainMatrix, NUM_VATA> adc2c{};
   std::array<double, NUM_VATA> ccal2adcReference{};
+  std::array<std::optional<GainTable>, NUM_VATA> adc2cTable{};
   for (int fec = 0; fec < NUM_VATA; ++fec) {
     adc2c[fec] = loadGainMatrix(gain_info_path, (boost::format("/FEC%1%/ADC2C") % fec).str());
+    adc2cTable[fec] = loadGainTable(gain_info_path, (boost::format("/FEC%1%/ADC2C_table") % fec).str());
+    if (adc2cTable[fec]) {
+      std::cout << "[NanoGRAMSLoadConfig] FEC" << fec << ": gain table ADC2C_table with "
+                << adc2cTable[fec]->x.size() << " points is used instead of the cubic ADC2C." << std::endl;
+    }
+    else {
+      std::cout << "[NanoGRAMSLoadConfig] FEC" << fec << ": cubic ADC2C is used (no ADC2C_table). "
+                << "Note that the constant term is not subtracted." << std::endl;
+    }
     const GainMatrix ccal2adc = loadGainMatrix(gain_info_path, (boost::format("/FEC%1%/ccal2ADC") % fec).str());
     ccal2adcReference[fec] = evaluateGainCubic(static_cast<double>(energy.ccal), ccal2adc.at(energy.tp_channel));
   }
@@ -114,11 +125,12 @@ void NanoGRAMSLoadConfig::setupCalibration()
               << "Temperature correction factors are 1." << std::endl;
   }
 
-  setupDetectorParameters(adc2c, temperatureCorrection);
+  setupDetectorParameters(adc2c, adc2cTable, temperatureCorrection);
 }
 
 void NanoGRAMSLoadConfig::setupDetectorParameters(
     const std::array<GainMatrix, NUM_VATA>& adc2c,
+    const std::array<std::optional<GainTable>, NUM_VATA>& adc2cTable,
     const std::shared_ptr<const NanoGRAMSTemperatureCorrection>& temperatureCorrection)
 {
   DetectorSystem* detectorManager = getDetectorManager();
@@ -150,7 +162,16 @@ void NanoGRAMSLoadConfig::setupDetectorParameters(
 
     for (int fec = 0; fec < NUM_VATA; ++fec) {
       NanoGRAMSMultiChannelData* mcd = nanograms->getNanoGRAMSMultiChannelData(fec);
+      // 表があれば FEC の全チャンネルで同じ表を共有する。なければチャンネルごとの 3 次関数
+      std::shared_ptr<GainFunctionTable> tableFunction;
+      if (adc2cTable[fec]) {
+        tableFunction = std::make_shared<GainFunctionTable>(adc2cTable[fec]->x, adc2cTable[fec]->y);
+      }
       for (int ch = 0; ch < NUM_CH_EACH_VATA; ++ch) {
+        if (tableFunction) {
+          mcd->setGainFunction(ch, tableFunction);
+          continue;
+        }
         // the gain matrix holds cubic parameters from the highest order: p0*x^3 + p1*x^2 + p2*x + p3
         const GainParamArray& p = adc2c[fec][ch];
         mcd->setGainFunction(ch, std::make_shared<GainFunctionCubic>(p[3], p[2], p[1], p[0]));

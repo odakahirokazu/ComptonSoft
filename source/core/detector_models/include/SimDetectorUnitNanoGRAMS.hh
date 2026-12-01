@@ -84,6 +84,20 @@ private:
   double arrivalTime(const DetectorHit& hit) const;
   int FECOfPixel(const PixelID& pixel) const;
 
+  /**
+   * @brief Event start time recovered from hits that were made by the timing process and read again (e.g. from a
+   * hittree by ReadHitTreeAsDetectorHits), where prepareForTimingProcess() is not called.
+   *
+   * A hit made by the timing process has the trigger time of its FEC (arrival time at the anode), which differs from its
+   * real time by the drift time. Without the timing process the trigger time of a hit is its real time. If at least one
+   * triggered hit has a trigger time different from its real time, the earliest real time of the hits with an energy
+   * deposit is returned; otherwise NaN (the depth is then taken from the hits, as without the timing process).
+   *
+   * @param hits hits of the event in this detector unit
+   * @return event start time, or NaN
+   */
+  double eventStartTimeFromTriggeredHits(const DetectorHitVector& hits) const;
+
   void mergeHitsIfArrivalCoincident(double time_width, std::list<DetectorHit_sptr>& hits);
 
   double eventStartTime_ = std::numeric_limits<double>::quiet_NaN();

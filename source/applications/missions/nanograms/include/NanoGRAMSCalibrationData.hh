@@ -109,6 +109,22 @@ GainMatrix loadGainMatrix(const std::filesystem::path& gain_info_path, const std
 
 double evaluateGainCubic(double x, const GainParamArray& params);
 
+// gain table common to the channels of one FEC: x = PHA (ADC), y = charge [C]
+struct GainTable
+{
+  std::vector<double> x;
+  std::vector<double> y;
+};
+
+/**
+ * @brief Read a gain table (e.g., "/FEC0/ADC2C_table") from the HDF5 gain info file.
+ * The dataset has the shape (2, N): row 0 = PHA (ADC), row 1 = charge [C].
+ * @param gain_info_path HDF5 gain info file.
+ * @param dataset_path dataset path in the file.
+ * @return std::optional<GainTable> the table, or std::nullopt if the dataset does not exist.
+ */
+std::optional<GainTable> loadGainTable(const std::filesystem::path& gain_info_path, const std::string& dataset_path);
+
 double electronDriftVelocity(double temperature, double e_field);
 
 } /* namespace comptonsoft */
