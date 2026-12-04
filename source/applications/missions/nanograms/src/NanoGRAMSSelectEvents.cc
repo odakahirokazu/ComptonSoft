@@ -50,6 +50,8 @@ ANLStatus NanoGRAMSSelectEvents::mod_define()
 {
   define_parameter("reject_charge_clusters", &mod_class::rejectChargeClusters_);
   set_parameter_description("remove the charge clusters with the rejection flags (false: event-level cut only)");
+  define_parameter("reject_flagged_events", &mod_class::rejectFlaggedEvents_);
+  set_parameter_description("skip the whole event if any charge cluster has a rejection flag");
   return AS_OK;
 }
 
@@ -65,6 +67,7 @@ ANLStatus NanoGRAMSSelectEvents::mod_initialize()
   config_ = &configloader->config();
   get_module_NC("CSHitCollection", &hitCollection_);
 
+  numRejectedFlaggedEvents_ = 0;
   numEvents_ = 0;
   numSelectedEvents_ = 0;
   numRejectedDetectorEvents_ = 0;
@@ -88,6 +91,18 @@ ANLStatus NanoGRAMSSelectEvents::mod_analyze()
     detectorRejected[nanograms->getID()] = rejected;
     if (rejected) {
       ++numRejectedDetectorEvents_;
+    }
+  }
+
+  // フラグ付きのクラスタを含む事象は、クラスタではなく事象ごと落とす
+  if (rejectFlaggedEvents_) {
+    for (int timeGroup = 0; timeGroup < hitCollection_->NumberOfTimeGroups(); ++timeGroup) {
+      for (const DetectorHit_sptr& hit : hitCollection_->getHits(timeGroup)) {
+        if (detectorRejected.count(hit->DetectorID()) != 0 && isClusterRejected(*hit)) {
+          ++numRejectedFlaggedEvents_;
+          return AS_SKIP;
+        }
+      }
     }
   }
 
@@ -120,6 +135,7 @@ ANLStatus NanoGRAMSSelectEvents::mod_end_run()
 {
   std::cout << "[NanoGRAMSSelectEvents] reject_charge_clusters: " << (rejectChargeClusters_ ? "true" : "false") << "\n"
             << "[NanoGRAMSSelectEvents] events: " << numEvents_ << "\n"
+            << "[NanoGRAMSSelectEvents] skipped by reject_flagged_events: " << numRejectedFlaggedEvents_ << "\n"
             << "[NanoGRAMSSelectEvents] selected events: " << numSelectedEvents_ << "\n"
             << "[NanoGRAMSSelectEvents] rejected by event-level judgement (detector x event): "
             << numRejectedDetectorEvents_ << "\n"

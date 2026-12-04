@@ -43,7 +43,8 @@ public:
   /**
    * median of the valid channels. For an even number of channels,
    * the mean of the two central values is taken.
-   * The common mode noise for selection (lower mean) is also calculated here.
+   * The hits are selected with the EPI based on this median (the selection with the lower-mean common mode,
+   * EPIForSelection, was removed on 2026-12-04).
    */
   double calculateCommonModeNoiseByMedian() override;
 
@@ -54,33 +55,15 @@ public:
   void correctPHA() override;
 
   /**
-   * convert PHA to EPI. The EPI for selection, which is based on the lower-mean
-   * common mode noise, is also calculated.
-   */
-  bool convertPHA2EPI() override;
-
-  /**
    * PHA (temperature corrected) -> charge (ADC2C gain function) -> EPI = number of electrons x W_ion
    */
   double PHA2EPI(std::size_t i, double pha) const override;
-
-  /**
-   * select hits by comparing the EPI for selection with the hit threshold.
-   */
-  void selectHits() override;
 
   // thresholds given by SelectHits are ignored; use setHitThresholdEnergy() instead.
   void resetThresholdEnergyVector(double) override {}
   void setThresholdEnergy(std::size_t, double) override {}
   void setThresholdEnergyVector(const std::vector<double>&) override {}
   void setHitThresholdEnergy(double v) { MultiChannelData::resetThresholdEnergyVector(v); }
-
-  // common mode noise for hit selection: mean of the lowest N channels (before the median subtraction)
-  void setNumLowerMeanChannels(int v) { numLowerMeanChannels_ = v; }
-  int NumLowerMeanChannels() const { return numLowerMeanChannels_; }
-  double getCommonModeNoiseForSelection() const { return commonModeNoiseForSelection_; }
-  double getPHAForSelection(std::size_t i) const { return PHAForSelectionVector_[i]; }
-  double getEPIForSelection(std::size_t i) const { return EPIForSelectionVector_[i]; }
 
   // temperature correction shared by the FECs of the detector; fec is the index of this FEC
   void setTemperatureCorrection(std::shared_ptr<const NanoGRAMSTemperatureCorrection> correction, int fec);
@@ -99,11 +82,6 @@ private:
   uint32_t unixTime_;
   double temperatureCorrectionFactor_;
   double Wion_;
-
-  int numLowerMeanChannels_;
-  double commonModeNoiseForSelection_;
-  std::vector<double> PHAForSelectionVector_;
-  std::vector<double> EPIForSelectionVector_;
 };
 } // namespace comptonsoft
 #endif // COMPTONSOFT_NanoGRAMSMultiChannelData_hh

@@ -140,9 +140,6 @@ public:
   double EPI() const { return EPI_; }
   void setEPIError(double v) { EPIError_ = v; }
   double EPIError() const { return EPIError_; }
-  // EPI used for hit selection and clustering (e.g., with a different baseline estimation)
-  void setEPIForSelection(double v) { EPIForSelection_ = v; }
-  double EPIForSelection() const { return EPIForSelection_; }
 
   double LightPHA() const { return lightPHA_; }
   double LightPHAError() const { return lightPHAError_; }
@@ -357,7 +354,6 @@ private:
   double PHA_ = 0.0;
   double EPI_ = 0.0;
   double EPIError_ = 0.0;
-  double EPIForSelection_ = 0.0;
 
   double lightPHAError_ = 0.0;
   double lightPHA_ = 0.0;

@@ -140,13 +140,17 @@ public:
   const std::vector<std::vector<int>>& ClusterCorrespondence() const { return clusterCorrespondence_; }
 
   /**
-   * parameters of the cluster selection. The energies are compared with EPIForSelection.
+   * parameters of the cluster selection. The energies are compared with the EPI (the EPI for selection with the
+   * lower-mean common mode was removed on 2026-12-04).
    * - a cluster core must be above ClusteringEnergyThreshold and not an excluded pixel;
    *   pixels above ClusteringSplitThreshold within ClusteringRange from the core are merged
    *   (the range is measured from the core only; merged pixels do not extend the cluster further).
    * - pixels in different FECs are merged only if the difference of the drift times is within the tolerance
    *   (negative tolerance: no merge across FECs).
    * - flags (flag::NanoGRAMS*) are set on each reconstructed hit, but no hit is removed here.
+   * With the reconstruction mode 6 (FullRangeClusteringMode) the core is selected in the same way, but all the valid
+   * pixels within ClusteringRange (1: 3x3) are merged without any threshold (negative values are also added), and
+   * the flags NanoGRAMSPixelCountOutOfRange and NanoGRAMSCollinear are not set.
    */
   void setCrossFECMergeDriftTimeTolerance(double v) { crossFECMergeDriftTimeTolerance_ = v; }
   double CrossFECMergeDriftTimeTolerance() const { return crossFECMergeDriftTimeTolerance_; }
@@ -180,11 +184,14 @@ public:
   }
 
 protected:
-  // mode 5: NanoGRAMS-specific clustering; the other modes are the same as RealDetectorUnitLArTPCPixel
+  // mode 5: NanoGRAMS-specific clustering; mode 6: the same without the threshold of the surrounding pixels;
+  // the other modes are the same as RealDetectorUnitLArTPCPixel
   bool setReconstructionDetails(int mode) override;
   void reconstruct(const DetectorHitVector& hitSignals, DetectorHitVector& hitsReconstructed) override;
 
 private:
+  static constexpr int FullRangeClusteringMode = 6;
+  bool isFullRangeClustering() const { return ReconstructionMode() == FullRangeClusteringMode; }
   void updateTime();
   double depthFromDriftTime(double driftTime) const;
   void judgeExcludedCore();

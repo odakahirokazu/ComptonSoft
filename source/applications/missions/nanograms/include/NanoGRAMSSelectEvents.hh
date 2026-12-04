@@ -45,6 +45,7 @@ enum class LightEventSelectionMode;
  * A hit (cluster) is rejected if it has any of the flags
  *   NanoGRAMSTimeUp, NanoGRAMSPixelCountOutOfRange, NanoGRAMSCollinear, NanoGRAMSMultipleClustersInFEC
  * (only with reject_charge_clusters, default true).
+ * With reject_flagged_events (default false), the whole event is skipped if any cluster has any of these flags.
  *
  * This module should be placed after SelectHits (and before the hit tree writer).
  *
@@ -71,7 +72,9 @@ private:
   const grams::Config* config_ = nullptr;
   CSHitCollection* hitCollection_ = nullptr;
   bool rejectChargeClusters_ = true;
+  bool rejectFlaggedEvents_ = false;
 
+  int64_t numRejectedFlaggedEvents_ = 0;
   int64_t numEvents_ = 0;
   int64_t numSelectedEvents_ = 0;
   int64_t numRejectedDetectorEvents_ = 0;

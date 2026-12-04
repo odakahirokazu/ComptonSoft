@@ -87,6 +87,9 @@ void RealDetectorUnitNanoGRAMS::selectHits()
   updateTime();
   for (int fec = 0; fec < NumberOfMultiChannelData(); ++fec) {
     getMultiChannelData(fec)->setTime(time_[fec]);
+    if (isFullRangeClustering()) {
+      getNanoGRAMSMultiChannelData(fec)->setHitThresholdEnergy(-std::numeric_limits<double>::infinity());
+    }
   }
 
   RealDetectorUnitLArTPCPixel::selectHits();
@@ -95,10 +98,6 @@ void RealDetectorUnitNanoGRAMS::selectHits()
     DetectorHit_sptr hit = getDetectorHit(i);
     const int fec = hit->DetectorSection();
     hit->setRunID(run_id_);
-    const auto* mcd = dynamic_cast<const NanoGRAMSMultiChannelData*>(getMultiChannelData(fec));
-    if (mcd) {
-      hit->setEPIForSelection(mcd->getEPIForSelection(hit->DetectorChannel()));
-    }
     hit->setTI(ti_[fec]);
     hit->setLightPHA(lightPHA_);
     hit->setPhotonCount(photonCount_);
@@ -140,7 +139,7 @@ void RealDetectorUnitNanoGRAMS::judgeExcludedCore()
       if (!(mcd->getDataValid(channel) && mcd->getChannelEnabled(channel))) {
         continue;
       }
-      const double epi = mcd->getEPIForSelection(channel);
+      const double epi = mcd->getEPI(channel);
       if (std::isfinite(epi) && epi > maxEPI) {
         maxEPI = epi;
         maxChannel = channel;
@@ -215,7 +214,7 @@ void RealDetectorUnitNanoGRAMS::determinePosition(DetectorHitVector& hits) const
 
 bool RealDetectorUnitNanoGRAMS::setReconstructionDetails(int mode)
 {
-  if (mode == 5) {
+  if (mode == 5 || mode == FullRangeClusteringMode) {
     // NanoGRAMS-specific clustering
     setClusteringOn(true);
     return true;
@@ -242,7 +241,7 @@ void RealDetectorUnitNanoGRAMS::reconstruct(const DetectorHitVector& hitSignals,
     }
     setClusterFlags(hitSignals, hitsReconstructed, clusterCorrespondence_);
   }
-  else if (ReconstructionMode() == 5) {
+  else if (ReconstructionMode() == 5 || isFullRangeClustering()) {
     clusterForNanoGRAMS(hitsReconstructed, clusterCorrespondence_);
     setClusterFlags(hitSignals, hitsReconstructed, clusterCorrespondence_);
   }
@@ -281,14 +280,15 @@ void RealDetectorUnitNanoGRAMS::clusterForNanoGRAMS(DetectorHitVector& hits,
                                                     std::vector<std::vector<int>>& groups) const
 {
   const double coreThreshold = ClusteringEnergyThreshold();
-  const double splitThreshold = ClusteringSplitThreshold();
+  const double splitThreshold =
+      isFullRangeClustering() ? -std::numeric_limits<double>::infinity() : ClusteringSplitThreshold();
   const int range = ClusteringRange();
   const int numHits = hits.size();
 
   std::vector<int> candidates;
   std::vector<int> seeds;
   for (int i = 0; i < numHits; ++i) {
-    const double epi = hits[i]->EPIForSelection();
+    const double epi = hits[i]->EPI();
     if (epi < splitThreshold) {
       continue;
     }
@@ -299,7 +299,7 @@ void RealDetectorUnitNanoGRAMS::clusterForNanoGRAMS(DetectorHitVector& hits,
     }
   }
   std::stable_sort(seeds.begin(), seeds.end(),
-                   [&hits](int a, int b) { return hits[a]->EPIForSelection() > hits[b]->EPIForSelection(); });
+                   [&hits](int a, int b) { return hits[a]->EPI() > hits[b]->EPI(); });
 
   std::vector<uint8_t> used(numHits, 0);
   DetectorHitVector clusters;
@@ -329,7 +329,7 @@ void RealDetectorUnitNanoGRAMS::clusterForNanoGRAMS(DetectorHitVector& hits,
       group.push_back(j);
     }
 
-    // the core (highest EPIForSelection) represents the cluster (channel ID, FEC)
+    // the core (highest EPI) represents the cluster (channel ID, FEC)
     DetectorHit_sptr merged = hits[seed]->clone();
     for (std::size_t k = 1; k < group.size(); ++k) {
       merged->mergeAdjacentSignal(*hits[group[k]], DetectorHit::MergedPosition::EnergyWeighted);
@@ -355,12 +355,13 @@ void RealDetectorUnitNanoGRAMS::setClusterFlags(const DetectorHitVector& pixelHi
       cluster->addFlags(flag::NanoGRAMSTimeUp);
     }
 
+    // the flags of the cluster shape are not defined if all the pixels in the range are merged
     const int numPixels = group.size();
-    if (numPixels < minClusterPixelCount_ || numPixels > maxClusterPixelCount_) {
+    if (!isFullRangeClustering() && (numPixels < minClusterPixelCount_ || numPixels > maxClusterPixelCount_)) {
       cluster->addFlags(flag::NanoGRAMSPixelCountOutOfRange);
     }
 
-    if (numPixels == 3) {
+    if (!isFullRangeClustering() && numPixels == 3) {
       const DetectorHit& p1 = *pixelHits[group[0]];
       const DetectorHit& p2 = *pixelHits[group[1]];
       const DetectorHit& p3 = *pixelHits[group[2]];
@@ -376,7 +377,7 @@ void RealDetectorUnitNanoGRAMS::setClusterFlags(const DetectorHitVector& pixelHi
           isExcludedCorePixel(fec, pixel.DetectorChannel())) {
         continue;
       }
-      if (pixel.EPIForSelection() > coreThreshold) {
+      if (pixel.EPI() > coreThreshold) {
         cluster->addFlags(flag::NanoGRAMSMultipleClustersInFEC);
         break;
       }

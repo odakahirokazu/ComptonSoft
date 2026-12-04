@@ -76,7 +76,7 @@ ANLStatus NanoGRAMSAnalyzeLight::mod_analyze()
       if (peaks.ROI > cfg.light_gamma_thr) {
         nanograms->addEventFlags(nanograms_event_flag::LightGamma);
       }
-      if (peaks.ROI > cfg.light_cosmic_thr) {
+      if (!cfg.light_cosmic_use_photon_count && peaks.ROI > cfg.light_cosmic_thr) {
         nanograms->addEventFlags(nanograms_event_flag::LightCosmic);
       }
     }
@@ -97,6 +97,9 @@ ANLStatus NanoGRAMSAnalyzeLight::mod_analyze()
     nanograms->setLightPHA(lightPHA);
     const double gain = cfg.light_gain_mode == grams::LightGainMode::Direct ? 1.0 : 1.0 / cfg.sipm_gain;
     nanograms->setPhotonCount(lightPHA * gain); // calibrate into the actual photon count with the SiPM gain
+    if (cfg.light_cosmic_use_photon_count && nanograms->PhotonCount() > cfg.light_cosmic_photon_count_thr) {
+      nanograms->addEventFlags(nanograms_event_flag::LightCosmic);
+    }
 
     const std::vector<int> pileupChannels = collectValidChannels(*nanograms, cfg.pileup_analysis_channels);
     if (!pileupChannels.empty()) {

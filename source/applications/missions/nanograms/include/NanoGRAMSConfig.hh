@@ -69,6 +69,8 @@ struct Config
   double core_noise_energy_th = 0.0 * anlgeant4::unit::keV;
   double light_gamma_thr = 0.0;
   double light_cosmic_thr = 0.0;
+  bool light_cosmic_use_photon_count = false; // true: cosmic is judged by the photon count instead of the peak
+  double light_cosmic_photon_count_thr = 0.0;
   double spread_thr_energy = 0.0 * anlgeant4::unit::keV;
   double drift_time_max = 0.0 * anlgeant4::unit::us;
   // double late_window      = 0.0;

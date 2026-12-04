@@ -219,7 +219,6 @@ void SimDetectorUnitNanoGRAMS::reconstruct(const DetectorHitVector& hitSignals, 
   std::array<double, NumFECs> maxZ;
   maxZ.fill(-std::numeric_limits<double>::infinity());
   for (const DetectorHit_sptr& hit : hitSignals) {
-    hit->setEPIForSelection(hit->EPI());
     const int fec = hit->DetectorSection();
     if (fec < 0 || fec >= NumFECs) {
       continue;

@@ -97,9 +97,9 @@ ANLStatus NanoGRAMSQuickLookWriter::mod_initialize()
   if (detector_ == nullptr) {
     throw CSException("NanoGRAMSQuickLookWriter: no NanoGRAMS detector is found.");
   }
-  // the pixels of each cluster (ClusterCorrespondence) are given only by the NanoGRAMS clustering (mode 5)
+  // the pixels of each cluster (ClusterCorrespondence) are given only by the NanoGRAMS clustering (mode 5 and 6)
   // or without clustering; the generic clustering leaves it empty.
-  if (detector_->isClusteringOn() && detector_->ReconstructionMode() != 5) {
+  if (detector_->isClusteringOn() && detector_->ReconstructionMode() != 5 && detector_->ReconstructionMode() != 6) {
     throw CSException("NanoGRAMSQuickLookWriter: reconstruction mode " +
                       std::to_string(detector_->ReconstructionMode()) +
                       " of the NanoGRAMS detector does not give the pixels of the clusters. "

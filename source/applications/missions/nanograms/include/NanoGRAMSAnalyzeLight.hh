@@ -42,6 +42,8 @@ struct Config;
  *   ROI      [-pre_roi_window, post_roi_window)
  *   post-ROI [post_roi_window, drift_time_max)
  * - general analysis channels: peak in ROI > light_gamma_thr -> LightGamma, > light_cosmic_thr -> LightCosmic
+ *   (if light_cosmic_photon_count_thr is given, LightCosmic is judged by photon count > light_cosmic_photon_count_thr
+ *   instead of the peak)
  * - pileup analysis channels: peak in pre- or post-ROI > out_roi_peak_thr -> LightPileup
  * - general analysis channels: charge integrated in ROI (baseline = mean in pre-ROI) is set to the detector unit
  *   (RealDetectorUnitNanoGRAMS::LightIntegratedCharge), converted with the transimpedance amplifier parameters;
