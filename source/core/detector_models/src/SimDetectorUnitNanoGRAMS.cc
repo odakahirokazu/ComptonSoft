@@ -235,6 +235,7 @@ void SimDetectorUnitNanoGRAMS::reconstruct(const DetectorHitVector& hitSignals, 
       setDriftTime(fec, driftTimeFromDepth(localZ));
     }
   }
+  judgeExcludedCoreFromHits(hitSignals);
   RealDetectorUnitNanoGRAMS::reconstruct(hitSignals, hitsReconstructed);
 }
 

@@ -189,6 +189,16 @@ protected:
   bool setReconstructionDetails(int mode) override;
   void reconstruct(const DetectorHitVector& hitSignals, DetectorHitVector& hitsReconstructed) override;
 
+  /**
+   * ExcludedCore judgement from pixel hits, for the simulation (SimDetectorUnitNanoGRAMS::reconstruct), which does
+   * not go through selectHits and its MultiChannelData: the event is flagged if the hit with the highest EPI of an
+   * FEC is an excluded core pixel and is above the core threshold, the same condition as judgeExcludedCore().
+   * The hits below the pixel threshold are already removed, which does not change the result because only a
+   * highest pixel above the core threshold flags the event.
+   * @param hits pixel hits of the event (EPI with the noise, before the clustering)
+   */
+  void judgeExcludedCoreFromHits(const DetectorHitVector& hits);
+
 private:
   static constexpr int FullRangeClusteringMode = 6;
   bool isFullRangeClustering() const { return ReconstructionMode() == FullRangeClusteringMode; }

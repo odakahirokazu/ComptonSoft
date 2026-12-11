@@ -4,6 +4,7 @@
 #include "NanoGRAMSChargeToEnergySpline.hh"
 #include "NanoGRAMSMultiChannelData.hh"
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <iterator>
 #include <limits>
@@ -146,6 +147,31 @@ void RealDetectorUnitNanoGRAMS::judgeExcludedCore()
       }
     }
     if (maxChannel >= 0 && maxEPI > ClusteringEnergyThreshold() && isExcludedCorePixel(fec, maxChannel)) {
+      addEventFlags(nanograms_event_flag::ExcludedCore);
+      return;
+    }
+  }
+}
+
+void RealDetectorUnitNanoGRAMS::judgeExcludedCoreFromHits(const DetectorHitVector& hits)
+{
+  std::array<int, NumFECs> maxChannel;
+  std::array<double, NumFECs> maxEPI;
+  maxChannel.fill(-1);
+  maxEPI.fill(-std::numeric_limits<double>::infinity());
+  for (const DetectorHit_sptr& hit : hits) {
+    const int fec = hit->DetectorSection();
+    if (fec < 0 || fec >= NumFECs) {
+      continue;
+    }
+    const double epi = hit->EPI();
+    if (std::isfinite(epi) && epi > maxEPI[fec]) {
+      maxEPI[fec] = epi;
+      maxChannel[fec] = hit->DetectorChannel();
+    }
+  }
+  for (int fec = 0; fec < NumFECs; ++fec) {
+    if (maxChannel[fec] >= 0 && maxEPI[fec] > ClusteringEnergyThreshold() && isExcludedCorePixel(fec, maxChannel[fec])) {
       addEventFlags(nanograms_event_flag::ExcludedCore);
       return;
     }
