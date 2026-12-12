@@ -62,6 +62,8 @@ private:
       const std::vector<DetectorHit_sptr>& hits) const;
   double energyCorrectionFactor(const DetectorHit_sptr& hit) const;
   double energyResolution(double energy) const;
+  double crossSectionDensity(double incident_energy,
+                             double energy_deposit) const;
   void printParameters() const;
 
   double known_initial_gammaray_energy_ = 0.0;
@@ -70,6 +72,7 @@ private:
   double energy_resolution_param1_ = 0.0;
   double energy_resolution_param2_ = 0.0;
   double energy_margin_multiplier_ = 1.0;
+  bool use_energy_jacobian_ = false;
   std::array<double, NUM_VATA> energy_correction_factors_{};
 };
 

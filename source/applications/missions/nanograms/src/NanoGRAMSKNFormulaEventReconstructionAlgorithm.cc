@@ -47,6 +47,19 @@ double maximumComptonEnergyDepositDerivative(double incident_energy)
          (denominator * denominator);
 }
 
+/**
+ * @brief Jacobian dOmega/dE_dep of Compton scattering.
+ * @param incident_energy incident gamma-ray energy E
+ * @param energy_deposit energy deposit E_dep (< E)
+ * @return 2 pi m_e c^2 / (E - E_dep)^2
+ */
+double comptonEnergyJacobian(double incident_energy, double energy_deposit)
+{
+  const double scattered_energy = incident_energy - energy_deposit;
+  return 2.0 * CLHEP::pi * CLHEP::electron_mass_c2 /
+         (scattered_energy * scattered_energy);
+}
+
 double normalDensity(double value, double mean, double sigma)
 {
   const double normalized = (value - mean) / sigma;
@@ -134,6 +147,7 @@ loadParameters(boost::property_tree::ptree& pt)
   if (energy_margin_multiplier_ < 0.0) {
     throw std::runtime_error("energy_margin_multiplier must be non-negative.");
   }
+  use_energy_jacobian_ = pt.get<bool>("use_energy_jacobian", false);
   energy_correction_factors_ = readEnergyCorrectionFactors(pt);
   printParameters();
   return known_initial_gammaray_energy_ > 0.0;
@@ -156,6 +170,7 @@ loadParametersYAML(YAML::Node& node)
   if (energy_margin_multiplier_ < 0.0) {
     throw std::runtime_error("energy_margin_multiplier must be non-negative.");
   }
+  use_energy_jacobian_ = node["use_energy_jacobian"].as<bool>(false);
   energy_correction_factors_ = readEnergyCorrectionFactors(node);
   printParameters();
   return known_initial_gammaray_energy_ > 0.0;
@@ -291,10 +306,8 @@ double NanoGRAMSKNFormulaEventReconstructionAlgorithm::fullAbsorptionLikelihood(
   double likelihood = 0.0;
   for (int i = 0; i < kEnergyIntegrationPoints; ++i) {
     const double energy_deposit = lower + (i + 0.5) * step;
-    const double cos_theta = compton_constraints::cosThetaKinematics(
-        known_initial_gammaray_energy_, energy_deposit);
-    likelihood += compton_constraints::normalized_differentialCrossSection(
-        known_initial_gammaray_energy_, cos_theta) *
+    likelihood += crossSectionDensity(
+        known_initial_gammaray_energy_, energy_deposit) *
         normalDensity(first_hit.Energy(), energy_deposit,
                       energyResolution(energy_deposit)) *
         normalDensity(second_hit.Energy(),
@@ -325,12 +338,10 @@ double NanoGRAMSKNFormulaEventReconstructionAlgorithm::escapeLikelihood(
   double likelihood = 0.0;
   for (int i = 0; i < kEnergyIntegrationPoints; ++i) {
     const double first_energy_deposit = lower + (i + 0.5) * step;
-    const double cos_theta = compton_constraints::cosThetaKinematics(
-        known_initial_gammaray_energy_, first_energy_deposit);
     const double energy_after_first =
         known_initial_gammaray_energy_ - first_energy_deposit;
-    likelihood += compton_constraints::normalized_differentialCrossSection(
-        known_initial_gammaray_energy_, cos_theta) *
+    likelihood += crossSectionDensity(
+        known_initial_gammaray_energy_, first_energy_deposit) *
         normalDensity(first_hit.Energy(), first_energy_deposit,
                       energyResolution(first_energy_deposit)) *
         secondScatterLikelihood(second_hit, energy_after_first);
@@ -358,10 +369,7 @@ double NanoGRAMSKNFormulaEventReconstructionAlgorithm::secondScatterLikelihood(
   double likelihood = 0.0;
   for (int i = 0; i < kEnergyIntegrationPoints; ++i) {
     const double energy_deposit = lower + (i + 0.5) * step;
-    const double cos_theta = compton_constraints::cosThetaKinematics(
-        incident_energy, energy_deposit);
-    likelihood += compton_constraints::normalized_differentialCrossSection(
-        incident_energy, cos_theta) *
+    likelihood += crossSectionDensity(incident_energy, energy_deposit) *
         normalDensity(second_hit.Energy(), energy_deposit,
                       energyResolution(energy_deposit));
   }
@@ -404,6 +412,29 @@ double NanoGRAMSKNFormulaEventReconstructionAlgorithm::energyResolution(
   return std::max(kMinimumEnergyResolution, sigma_keV * unit::keV);
 }
 
+/**
+ * @brief Klein-Nishina density used in the likelihood integrands.
+ * @param incident_energy incident gamma-ray energy E
+ * @param energy_deposit energy deposit E_dep
+ * @return (1/sigma_KN) dsigma/dOmega, multiplied by dOmega/dE_dep
+ *         when use_energy_jacobian is true
+ */
+double NanoGRAMSKNFormulaEventReconstructionAlgorithm::crossSectionDensity(
+    double incident_energy,
+    double energy_deposit) const
+{
+  // 立体角あたりの規格化 KN 微分断面積
+  const double cos_theta = compton_constraints::cosThetaKinematics(
+      incident_energy, energy_deposit);
+  double density = compton_constraints::normalized_differentialCrossSection(
+      incident_energy, cos_theta);
+  // オプション: 付与エネルギーあたりの密度へ変換
+  if (use_energy_jacobian_) {
+    density *= comptonEnergyJacobian(incident_energy, energy_deposit);
+  }
+  return density;
+}
+
 void NanoGRAMSKNFormulaEventReconstructionAlgorithm::printParameters() const
 {
   std::cout << "--- NanoGRAMS KN formula reconstruction ---\n"
@@ -421,7 +452,9 @@ void NanoGRAMSKNFormulaEventReconstructionAlgorithm::printParameters() const
             << "  param1: " << energy_resolution_param1_ << "\n"
             << "  param2: " << energy_resolution_param2_ << "\n"
             << "energy_margin_multiplier: "
-            << energy_margin_multiplier_ << "\n";
+            << energy_margin_multiplier_ << "\n"
+            << "use_energy_jacobian: "
+            << (use_energy_jacobian_ ? "true" : "false") << "\n";
 }
 
 } /* namespace comptonsoft */
